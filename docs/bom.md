@@ -1,41 +1,89 @@
-# Pinvyn v0.1 parts list
+# Pinvyn v0.1: parts and order plan
 
-Prices are what turned up in a web search on 2026-11-15 and will move. "Not checked" means the shop's stock was not confirmed.
+Prices were read in the shops on 2026-12-23 and will move. Nothing has been ordered yet. Parcels from outside the EU cost
+up to €3 extra per kind of item since July 2026.
 
-| Part | Qty | Where | Price seen | Notes |
+Order of things: ask what the printed case costs, buy the test parts, test them, buy the rest, wire the keys by hand in the
+printed case. The PCB is ordered once, at the very end.
+
+## The printed case: ask for a price first
+
+`python3 case/export_print_files.py` makes one zip for the person who prints. The case needs about 155 g of PLA and 5 to 6
+hours on a current printer (about 10 on an older one), the small parts another 14 g. A company mainly charges for the
+hours, so ask for the two bottoms separately: they can also be cut from a 1 to 2 mm sheet.
+
+| Who | Price | Notes |
+|---|---|---|
+| [K-SPACE](https://k-space.ee), a hackerspace | the filament used, so probably a few euros | Has a Prusa with a 250 x 210 mm bed. Their wiki puts PLA at about €10 per kg and expects guests to pay for it. Ask first whether a guest may print: info@k-space.ee |
+| [3DKoda](https://3dkoda.com/en/), a print company | ask: info@3dkoda.com | Prints in filament, resin and nylon, so it can make everything |
+| [JLC3DP](https://jlc3dp.com) | instant quote on the site | For the small parts, if nobody nearby prints resin |
+
+Optional and free: print [`layout/pinvyn-v0.1-paper-test.pdf`](../layout/pinvyn-v0.1-paper-test.pdf) at 100 % and put your hands
+on it. It catches big mistakes in the key positions before the case is printed.
+
+## Order 1: the test (about €80 with shipping)
+
+The controllers, the cable link and the sensor decide whether the plan works. Test them on the desk before buying the rest
+(step 3 in [HANDOFF.md](HANDOFF.md)). The test needs a soldering iron and a multimeter, but no breadboard: a few jumper
+wires, female on both ends, plug straight onto the pins.
+
+| Part | Qty | Shop | Price | Notes |
 |---|---|---|---|---|
-| nRF52840 controller, "SuperMini nRF52840" (nice!nano v2 clone) | 2, buy 3 | AliExpress | A few dollars each | Builds in ZMK as `nice_nano_v2`. Reliability can vary, hence the spare. The original nice!nano v2 costs about ten times more. |
-| Display, nice!view type (36 × 14 mm memory LCD) | 1 | splitkb.com (NL) | About €24 | Left half, battery status |
-| Trackball, 34 mm, Perixx PERIPRO-303 | 1 | perixx.com or Amazon.de | €11.99 on perixx.com | Sold as a replacement ball for trackball mice |
-| PMW3610 sensor board with LM18-LSI lens | 1 | AliExpress, or Randware on Tindie | Tindie: $25, ships from the US | Sits under the ball. Prefer a badjeff or siderakb design, which the reference mount is drawn for |
-| Ceramic balls, 2.5 mm (ZrO2 or Si3N4) | 3, buy a bag | AliExpress | Cents each | Static supports for the trackball |
-| Mouse-wheel encoder | 2, buy 4 | AliExpress | Cents to a couple of dollars | For the two scrollers; wheels get printed |
-| MX switches | 73, buy 80 | AliExpress, or splitkb / KEYGEM in the EU | Depends on the switch | |
-| Keycaps, with three 2u caps | 1 set | Same shops | Depends on the set | Two Space keys and Enter are 2u |
-| 2u stabilizers, plate-mount | 3 | Same shops | | No PCB in v0.1, so they must mount in the plate |
-| 1N4148 diodes, through-hole (DO-35) | 80 | Local electronics shop (Oomipood, not checked), Farnell Estonia | Cents each | One per switch |
-| TRRS jacks | 2 | Local electronics shop or splitkb | | 4-pole |
-| TRRS cable | 1 | Any | | 4-pole |
-| LiPo battery, 3.7 V | 1 | Not chosen | | Size gets fixed with the case |
-| Slide power switch | 1 | Local electronics shop | | |
-| Wire, screws, threaded inserts | | Local | | |
+| nRF52840 controller, **red** TENSTAR version, pack of 2 | 2 packs | [AliExpress](https://www.aliexpress.com/item/1005007738886550.html) | €28.94 | Two are spares. One buyer had 6 faulty boards among 18 black ones, while the red ones were fine |
+| 3.5 mm cable, **4-pole** on both ends, 1 m | 1 | [AliExpress](https://www.aliexpress.com/item/1005010673812376.html) | €4.03 | Ordinary 3-pole audio cables do not work |
+| PMW3610 sensor board with lens, by Randware | 1 | [Lectronz](https://lectronz.com/products/pmw3610-breakout-board) | €29.00 with VAT, plus shipping | 23.5 x 31.5 mm, the size the ball holder is made for. The Etsy shop TheBigSkree does not ship to the EU |
 
-## Ordering notes
+## Order 1b: small parts from China (long delivery, little risk)
 
-- AliExpress deliveries usually take a couple of weeks, so that order goes first.
-- splitkb.com ships from the Netherlands within two business days and advertises free European shipping above €100.
-- Farnell's Estonian site lists the 1N4148 family with 1–2 working-day delivery. The listing found was the surface-mount version; hand-wiring needs the through-hole one.
+They can go into the same AliExpress order to save time, or wait until the test has worked.
+
+| Part | Qty | Shop | Price | Notes |
+|---|---|---|---|---|
+| Mouse-wheel encoder, **11 mm** | 10 | [AliExpress](https://www.aliexpress.com/item/1005010195419235.html) | €4.80 | Two are needed |
+| Ceramic balls Si3N4, **2.5 mm** | 10 | [AliExpress](https://www.aliexpress.com/item/1005004242351539.html) | €2.13 | Three are needed |
+| Stabilizers, **plate-mount**, at least three 2u | 1 set | [AliExpress](https://www.aliexpress.com/item/32864782721.html) | from €3.35 | PCB-mount ones do not fit |
+| Blank XDA keycaps, "108 Key Black" | 1 set | [AliExpress](https://www.aliexpress.com/item/32855247714.html) | €28.98 | Has enough normal caps for the 70 single keys. Check the picture for three 2u caps; one from the number pad, turned sideways, also works. Nicer: SLK Ergo Blanks, [splitkb.com](https://splitkb.com/products/slk-pbt-blanks), €56.95 |
+
+## Order 2: everything else (once the test has worked)
+
+| Part | Qty | Shop | Price | Notes |
+|---|---|---|---|---|
+| MX switches, Gateron Yellow (linear) | 80 | [42keebs.eu](https://42keebs.eu/products/switches/) | €19.20 | €0.24 each. Any MX-size switch fits |
+| Diodes 1N4148, with wire legs | 100 | [42keebs.eu](https://42keebs.eu/products/parts/) | about €3 | One per switch |
+| 3.5 mm sockets PJ-320, 4-pole | 3 | 42keebs.eu | about €2 | |
+| Slide switch, two reset buttons | 1 + 2 | 42keebs.eu | about €1.30 | |
+| Sockets for the controllers | 2 sets | 42keebs.eu | from €0.50 | So a dead controller can be swapped |
+| Display nice!view | 1 | 42keebs.eu | €22.32 | **Can wait.** The firmware also builds without it |
+| Trackball Perixx PERIPRO-303, 34 mm | 1 | [perixx.com](https://eu.perixx.com/products/peripro-303_glossy) | €11.99 plus shipping | Also in red |
+| Battery Akyga LP573450, 980 mAh, protected | 1 | [Oomipood](https://www.oomipood.ee/product/aku_lipo_37v_980mah_57x34x50mm_juhtmed_jst_syr02t_pistik), in stock | €9.20 | 5.7 x 34 x 50 mm |
+| Matching battery socket with wires (JST-SYP-2P-LIPO) | 1 | Oomipood | €0.80 | So the battery can be unplugged |
+| Thin silicone wire, 5 colours | 1 set | Oomipood | €15.00 | 0.08 mm² |
+| Screws, see `case/README.md` | | Oomipood | sets from €4.50 | 36 pieces of M3 x 6 are needed, best with button heads; check the set |
+| Double-sided foam tape, 2 cable ties 2.5 mm wide | | any shop | a few euros | Controllers, battery, cable sockets |
+| Rubber feet, 8 per pack | 2 | Oomipood | €4.00 | |
+
+Tools, if missing: soldering iron kit €11.90 (on sale at Oomipood on 2026-12-23), a multimeter from €18, jumper wires (price
+not checked).
+
+## What it adds up to
+
+| | Low | High |
+|---|---|---|
+| Orders 1 and 1b | €101 | €119 with import charges |
+| Printed case, a guess until there is a quote | €5 | €30 |
+| Order 2, without display | €77 | €77 |
+| Shipping not known yet (sensor, ball, 42keebs) | €15 | €30 |
+| **Total** | **about €200** | **about €255** |
+
+Ways to save: reuse keycaps from an old keyboard (about €30), buy one pack of controllers instead of two (about €15, but
+then no spares).
+
+The PCB for the final version comes on top. It has not been designed or priced yet.
 
 ## Sources
 
-- SuperMini nRF52840 and ZMK board name: <https://github.com/joric/nrfmicro/wiki/ALternatives>
-- nice!view specifications: <https://kbd.news/nice-view-1674.html>
-- Low-power display advice for battery builds: <https://docs.splitkb.com/product-guides/nice-nano/frequently-asked-questions>
-- PMW3610 breakout: <https://www.tindie.com/products/randware/pmw3610-breakout-board/>
-- PMW3610 driver for ZMK, usable on the peripheral half: <https://github.com/badjeff/zmk-pmw3610-driver>
-- Parts list of a comparable trackball build: <https://docs.bastardkb.com/help/bluetooth.html>
-- EVQWGD001 availability and the mouse-encoder replacement: <https://ergomech.store/blog/ergomech-blog-1/the-roller-encoder-is-dead-long-live-the-roller-encoder-13>
-- ZMK split transports: <https://zmk.dev/docs/features/split-keyboards>
-- ZMK dongle: <https://zmk.dev/docs/hardware-integration/dongle>
-- splitkb.com shipping: <https://splitkb.com/>
-- Farnell Estonia, 1N4148WS: <https://ee.farnell.com/diodes-inc/1n4148ws-7-f/small-signal-sw-diode-75v-sod/dp/1843678>
+- Which SuperMini boards are reported faulty: <https://github.com/joric/nrfmicro/wiki/Alternatives>
+- Sensor board design and its working distance: <https://github.com/siderakb/pmw3610-pcb>
+- Scroll wheel: <https://github.com/Taro-Hayashi/THQWGD001>
+- Ball holder: <https://github.com/badjeff/pointabella>
+- Wired link between the halves: <https://zmk.dev/docs/features/split-keyboards>

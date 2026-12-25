@@ -49,11 +49,11 @@ PINS = {
     },
     "right": {
         "rows": ["P0.31 (D21)", "P0.29 (D20)", "P0.02 (D19)", "P1.15 (D18)", "P1.13 (D15)", "P1.11 (D14)"],
-        "cols": ["P0.17 (D2)", "P0.20 (D3)", "P0.22 (D4)", "P0.24 (D5)", "P1.00 (D6)", "P0.11 (D7)",
+        "cols": ["P0.10 (D16)", "P0.09 (D10)", "P0.22 (D4)", "P0.24 (D5)", "P1.00 (D6)", "P0.11 (D7)",
                  "P1.04 (D8)", "P1.06 (D9)"],
         "other": [
             ("Link TX, to left RX", "P0.06 (D1)"), ("Link RX, from left TX", "P0.08 (D0)"),
-            ("Sensor SCLK", "P0.10 (D16)"), ("Sensor SDIO", "P0.09 (D10)"),
+            ("Sensor SCLK", "P0.17 (D2)"), ("Sensor SDIO", "P0.20 (D3)"),
             ("Sensor NCS", "P1.01 (pad underneath)"), ("Sensor MOTION", "P1.02 (pad underneath)"),
             ("Spare", "P1.07 (pad underneath)"),
         ],
@@ -198,34 +198,41 @@ Jumpers: the two mouse buttons and the second B join row R0, which otherwise hol
 
 ## Pin names
 
-Pins are given as the nRF52840 port name with the Pro Micro position in brackets. A nice!nano v2-type board has 18 pins on its edges and three pads underneath (P1.01, P1.02, P1.07). **VERIFY** the labels printed on the boards you bought; clones sometimes differ.
+Pins are given as the nRF52840 port name with the Pro Micro position in brackets. The boards print them as three digits: P0.31 is `031`, P1.15 is `115`. A nice!nano v2-type board has 18 pins on its edges and three more holes inside (P1.01, P1.02, P1.07). **VERIFY** the labels printed on the boards you bought; clones sometimes differ.
 
-P0.09 and P0.10 double as NFC antenna pins on this chip. **VERIFY** that the firmware build uses them as normal pins.
+- P0.09 and P0.10 double as NFC antenna pins. ZMK does not free them for this board, so the firmware must set `nfct-pins-as-gpios` on `&uicr` (it does, see `firmware/`). Without it the keys on those lines may not work.
+- The sensor's clock and data sit on P0.17 and P0.20 because the chip's maker allows only slow signals on P0.09, P0.10 and most of port 1. Key columns are slow, so they moved there.
 
 ## Cable between the halves (TRRS)
 
 | Contact | Line | Left pin | Right pin |
 |---|---|---|---|
-| Tip | Power | see below | see below |
+| Tip | Battery voltage | B+ (or RAW), after the switch | B+ (or RAW) |
 | Ring 1 | Left TX to right RX | P0.08 (D0) | P0.08 (D0) |
 | Ring 2 | Right TX to left RX | P0.22 (D4) | P0.06 (D1) |
 | Sleeve | Ground | GND | GND |
 
 TX on one half always goes to RX on the other.
 
-Power to the right half is **not decided. VERIFY** before wiring. The two candidates are the left board's 3.3 V pin to the right board's 3.3 V pin, or battery voltage to the right board's battery input.
+The right half gets **battery voltage into its battery input**. Do not use the 3.3 V pins for this: on these boards the 3.3 V (VCC) pin is only an output for parts such as the display. The controller chip itself runs from the battery input, so 3.3 V fed into that pin would not start it. Checked in the SuperMini schematic (github.com/sasodoma/nrf52840-promicro).
 
-Switch the keyboard off before plugging or unplugging this cable. The plug touches several contacts as it slides in.
+Rules that follow from this:
+
+- **Switch off and unplug USB before plugging or unplugging this cable.** The plug touches several contacts as it slides in, and ZMK's documentation warns that this can destroy controllers.
+- Unplug the cable before connecting the right half to a computer for flashing, so that two chargers never work on one battery.
+- Keep the switch on while charging. With the switch off, the battery is cut off and does not charge.
+- The right half's battery input is live whenever the cable is in, so it needs no battery of its own.
 
 ## Other parts
 
 - **Display (left):** three signal wires as in the table, plus 3.3 V and ground. These pins follow the usual nice!view wiring. **VERIFY** against the display's documentation.
-- **Scrollers (left):** each encoder has two signal pins, A and B, and a common pin that goes to ground.
-- **Trackball sensor (right):** four signal wires as in the table, plus power and ground. **VERIFY** the supply voltage of the sensor board you bought; some need 1.8 V and carry their own regulator.
+- **Scrollers (left):** two THQWGD001 wheels (github.com/Taro-Hayashi/THQWGD001, CC BY 4.0) with an 11 mm mouse-wheel encoder each. The encoder's outer pins are A and B, the middle one is the common pin and goes to ground.
+- **Trackball sensor (right):** four signal wires as in the table, plus 3.3 V and ground. A siderakb-type board has a solder jumper for the voltage and must be set to 3.3 V logic (pads 1 and 2 of JP1 joined).
 - **Battery (left):** to the board's battery pads, through the slide switch on the positive wire.
 
 ## Order of work
 
+0. Test the bare controllers first, no breadboard needed: flash both, plug each into USB and join them with three jumper wires: ground to ground, left D0 to right D0, left D4 to right D1. Leave the battery line out, so that the two chargers do not meet. A wire that touches a row pin and a column pin of the right half must type a letter. Only then solder keys.
 1. Fit all switches into the plate.
 2. Solder a diode to one pin of every switch, striped end pointing away from the switch.
 3. Join the striped ends along each row. Add the jumpers.
