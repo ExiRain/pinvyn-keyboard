@@ -1,253 +1,204 @@
 #!/usr/bin/env python3
-"""Generates printable switch plates for Pinvyn v0.1 from the layout file.
+"""Generates the printed case plates of v0.1: two switch plates, two bottoms and a fit test.
+
+Switch plate: 1.6 mm thick where the switches clip in, with ribs between the keys on the
+underside. The ribs make the printed plate about as stiff as one made of circuit board
+material; a flat printed sheet of 1.6 mm would bend about ten times as much.
+Bottom: a closed sheet with the same outline and only the screw holes for the legs.
+
+Every STL lies the way it is printed: flat face down, no supports. The switch plates
+therefore lie on their top side, with the ribs up.
 
 Outputs, next to this script:
-  pinvyn-v0.1-plate-left.stl, pinvyn-v0.1-plate-right.stl  plate with a skirt and feet
-  pinvyn-v0.1-ball-adapter.stl                             holds the trackball module under the right plate
-  pinvyn-v0.1-coupon.stl                                   small fit-test piece
+  pinvyn-v0.1-plate-left.stl, pinvyn-v0.1-plate-right.stl
+  pinvyn-v0.1-bottom-left.stl, pinvyn-v0.1-bottom-right.stl
+  pinvyn-v0.1-coupon.stl   fit test with 14.0, 14.1 and 14.2 mm switch openings
+  pinvyn-v0.1-bottom-left.dxf, pinvyn-v0.1-bottom-right.dxf   the bottoms for laser
+      cutting from 1 to 2 mm sheet, if that is cheaper than printing
+  pinvyn-v0.1-plate-left.dxf, pinvyn-v0.1-plate-right.dxf   flat plates for laser
+      cutting (plastic only, the scroll wheel pins must not touch metal)
 
-Needs: pip install shapely trimesh mapbox-earcut manifold3d
-
-The top of the plate is at z = 0, switches go in from above. All sizes in mm.
-Scroller openings are placeholders until the real parts are measured. The
-stabilizer cutout is a common Cherry plate-mount size and must be checked
-against the stabilizers bought.
-
-Trackball: the ball sits in pointabella's "mount top static bearing 34mm"
-on top of its "mount mid (pmw3610-siderakb)" (github.com/badjeff/pointabella,
-CERN-OHL-P v2). Those two parts are printed from pointabella's STLs. The
-adapter here screws under the plate and carries them, turned 180 degrees so
-an open side faces the second B key. Their screw positions below are taken
-from those STLs.
+Needs: pip install shapely trimesh mapbox-earcut manifold3d ezdxf
 """
 import argparse
-import json
-import math
 from pathlib import Path
 
+import ezdxf
 import trimesh
 from shapely import affinity
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
+import generate_holder as gh
+import plate_geometry as g
+
 HERE = Path(__file__).resolve().parent
-LAYOUT = HERE.parent / "layout" / "pinvyn-v0.1-layout.json"
 
-P = {
-    "hole": 14.0,          # switch cutout, square
-    "plate": 1.5,          # plate thickness where switches clip in
-    "margin": 4.0,         # plate edge beyond the outermost key cells
-    "fill": 12.0,          # notches in the outline narrower than twice this get filled
-    "skirt_wall": 2.5,
-    "skirt_depth": 10.0,   # from plate top to skirt bottom; switch pins reach about 8.3
-    "stab_offset": 11.9,   # 2u stabilizer: cutout centres left and right of the switch
-    "stab_w": 6.75,
-    "stab_up": 5.53,       # cutout extent above the switch centre
-    "stab_down": 6.77,     # and below it
-    "scroll_scale": 0.8,   # placeholder opening as a share of the scroller footprint
-    "ball_opening": 44.0,  # hole in the plate; the holder's pillars reach 20.6 mm from the centre
-    "ball_ring": 9.0,      # plate width kept around the ball hole
-    "ball_top": 18.0,      # top of the 34 mm ball above the plate top, keycaps end about 12-14
-    "ball_in_mount": 17.5, # ball centre above the bottom of pointabella's top mount, with ceramic balls in
-    "mount_rot": 180.0,    # turn of the pointabella holder, degrees
-    "mid_height": 5.0,     # pointabella mount mid, from its bosses to the top mount
-    "floor": 2.5,          # adapter floor under the mount mid
-    "flange": 3.0,         # adapter ring under the plate
-    "flange_in": 22.5,
-    "flange_out": 28.5,
-    "leg_angles": (100, 210, 330),
-    "leg_in": 19.0,
-    "leg_out": 27.0,
-    "leg_w": 7.0,
-    "screw_r": 25.0,       # M2 screws from the top, through the plate into the flange and legs
-    "screw_clear": 2.3,
-    "screw_pilot": 1.7,
-    "mid_bosses": ((-8.75, 12.75), (8.75, 12.75), (-8.75, -12.75), (8.75, -12.75)),
-    "wire_slot": (12.0, 18.0),
-    "switch_body": 16.0,   # keep-out under the plate around every switch
-    "foot_r": 4.0,
+HOLE = 14.1          # switch opening; printed 14.0 mm openings tend to come out tight
+RIB = 3.0            # rib height below the 1.6 mm plate; housings reach 5.0 mm below its top, wires stay lower
+WIDTH = 1.8          # rib width: four lines of a 0.4 mm nozzle, so the slicer draws outlines only, which is fast
+CROSS = {            # more ribs where no keys are: next to the controllers, between the wheels
+    "left": [[(139.0, 26), (139.0, 64)], [(120, 45), (139.0, 45)], [(114, 96.5), (143.6, 104.4)]],
+    "right": [[(26.0, 14), (26.0, 62)], [(26.0, 45), (58, 45)]],
 }
+CLIP = 7.8           # half the room every switch needs below the plate, for its clips
+ROUND = 0.3          # added to the diameter of round holes
+LEAD = (0.3, 0.4)    # openings are this much wider on the first 0.4 mm, because first layers spread
+PIN_SLOT = (1.0, 0.7)   # half width and extra length of the slot for the three pins of a wheel encoder,
+                        # so that soldering does not melt the plate
+BOTTOM = 1.0         # thickness of the bottom; it only has to carry the legs, each has a rubber foot next to it
+THIN = 0.6           # drop ribs thinner than twice this
+CONTROLLER = {"left": (141.9, 15.6, 159.9, 49.0), "right": (5.3, 15.6, 23.3, 49.0)}
+JACK = {"left": (145.2, 87.95, 157.3, 94.05), "right": (0.4, 49.75, 12.5, 55.85)}
 
 
-def place(shape, item, u):
-    shape = affinity.rotate(shape, -item["rot"], origin=(0, 0))
-    return affinity.translate(shape, item["cx"] * u, -item["cy"] * u)
+def polygons(shape):
+    return [p for p in getattr(shape, "geoms", [shape]) if p.geom_type == "Polygon" and p.area > 1e-6]
 
 
-def key_shapes(k, u):
-    cell = place(box(-k["w"] * u / 2, -u / 2, k["w"] * u / 2, u / 2), k, u)
-    h = P["hole"] / 2
-    cuts = [box(-h, -h, h, h)]
-    if k["w"] >= 2:
-        for side in (-1, 1):
-            x = side * P["stab_offset"]
-            cuts.append(box(x - P["stab_w"] / 2, -P["stab_down"], x + P["stab_w"] / 2, P["stab_up"]))
-    return cell, [place(c, k, u) for c in cuts]
+def slab(shape, z0, z1):
+    parts = []
+    for p in polygons(shape):
+        m = trimesh.creation.extrude_polygon(p, z1 - z0)
+        m.apply_translation((0, 0, z0))
+        parts.append(m)
+    return parts
 
 
-def ball_centre(half, u):
-    for p in half["parts"]:
-        if p["kind"] == "trackball":
-            return p["cx"] * u, -p["cy"] * u
-    return None
+def join(parts):
+    return trimesh.boolean.union(parts, engine="manifold")
 
 
-def screw_points(centre):
-    cx, cy = centre
-    return [(cx + P["screw_r"] * math.cos(math.radians(a)), cy + P["screw_r"] * math.sin(math.radians(a)))
-            for a in P["leg_angles"]]
+def openings(cuts, holes):
+    """The openings of the flat plate, changed to what a filament printer needs."""
+    out = [c.buffer(0.15, join_style=2) if c.area < 6 else c for c in cuts]       # small slots of the wheels
+    pins = {}
+    for kind, x, y, d, plated in holes:
+        if plated:
+            pins.setdefault(kind.rsplit(" ", 1)[0], []).append((x, y))
+        else:
+            out.append(Point(x, y).buffer((d + ROUND) / 2, 24))
+    for p in pins.values():
+        line = LineString([p[0], p[-1]])
+        k = 1 + 2 * PIN_SLOT[1] / line.length
+        out.append(affinity.scale(line, k, k, origin="centroid").buffer(PIN_SLOT[0], cap_style=2))
+    return unary_union(out)
 
 
-def part_shapes(p, u):
-    if p["kind"] == "trackball":
-        centre = Point(p["cx"] * u, -p["cy"] * u)
-        r = P["ball_opening"] / 2
-        cuts = [centre.buffer(r, 64)]
-        cuts += [Point(s).buffer(P["screw_clear"] / 2, 24) for s in screw_points((centre.x, centre.y))]
-        return centre.buffer(r + P["ball_ring"], 64), cuts
-    w, h = p["w"] * u, p["h"] * u
-    area = place(box(-w / 2, -h / 2, w / 2, h / 2), p, u)
-    if p["kind"].startswith("scroll"):
-        s = P["scroll_scale"]
-        return area, [place(box(-w * s / 2, -h * s / 2, w * s / 2, h * s / 2), p, u)]
-    return area, []
+def holder_room(half, u):
+    """Outline of the ball holder in the height of the ribs."""
+    c = g.ball_centre(half, u)
+    if c is None:
+        return Polygon()
+    m, _ = gh.build(19.0)
+    cuts = []
+    for z in (-1.7, -2.4, -3.2, -4.0, -4.6):
+        s = m.section(plane_origin=(0, 0, z), plane_normal=(0, 0, 1))
+        if s is not None:
+            flat, to3d = s.to_2D()
+            for p in flat.polygons_full:
+                cuts.append(affinity.affine_transform(p, [to3d[0][0], to3d[0][1], to3d[1][0], to3d[1][1], to3d[0][3], to3d[1][3]]))
+    return affinity.translate(affinity.scale(unary_union(cuts), 1, -1, origin=(0, 0)), *c).buffer(0.8)
 
 
-def adapter_depth():
-    mount_bottom = P["ball_top"] - 17.0 - P["ball_in_mount"]
-    return -(mount_bottom - P["mid_height"] - P["floor"])
-
-
-def prism(shape, z0, z1):
-    meshes = [trimesh.creation.extrude_polygon(g, z1 - z0) for g in getattr(shape, "geoms", [shape])]
-    m = trimesh.util.concatenate(meshes)
-    m.apply_translation((0, 0, z0))
-    return m
-
-
-def union(meshes):
-    try:
-        return trimesh.boolean.union(meshes, engine="manifold")
-    except Exception:
-        return trimesh.util.concatenate(meshes)
-
-
-def feet(outline, centre):
-    if not P.get("feet_h"):
-        return []
-    ring = outline.buffer(-P["skirt_wall"] / 2)
-    xs, ys = ring.exterior.xy
-    pts = list(zip(xs, ys))
-    picks = [min(pts, key=lambda q: q[0] + q[1]), min(pts, key=lambda q: -q[0] + q[1]),
-             min(pts, key=lambda q: q[0] - q[1]), min(pts, key=lambda q: -q[0] - q[1])]
-    out = []
-    for q in picks:
-        if centre and math.dist(q, centre) < P["ball_opening"]:
-            continue
-        if any(math.dist(q, o) < 20 for o in out):
-            continue
-        out.append(q)
-    z0 = -P["skirt_depth"] - P["feet_h"]
-    return [prism(Point(q).buffer(P["foot_r"], 32).intersection(outline), z0, -P["skirt_depth"] + 0.2) for q in out]
-
-
-def solid(outline, cuts, extra=()):
-    plate = trimesh.creation.extrude_polygon(outline.difference(unary_union(cuts)), P["plate"])
-    plate.apply_translation((0, 0, -P["plate"]))
-    ring = outline.difference(outline.buffer(-P["skirt_wall"]))
-    skirt = trimesh.creation.extrude_polygon(ring, P["skirt_depth"] - P["plate"] + 0.2)
-    skirt.apply_translation((0, 0, -P["skirt_depth"]))
-    return union([plate, skirt, *extra])
-
-
-def outline_of(areas):
-    m = P["margin"]
-    shape = unary_union(areas).buffer(m + P["fill"], join_style=1).buffer(-P["fill"], join_style=1)
-    if shape.geom_type != "Polygon":
-        shape = max(shape.geoms, key=lambda g: g.area)
-    return Polygon(shape.exterior)
-
-
-def build_half(half, u):
-    areas, cuts = [], []
+def ribs(name, half, u, outline, opened, holes):
+    """A frame around every key, a rim where no keys are, and the cross ribs."""
+    w = WIDTH / 2
+    cells, frames, room = [], [], [opened.buffer(1.0), holder_room(half, u), box(*CONTROLLER[name]).buffer(1), box(*JACK[name]).buffer(1)]
     for k in half["keys"]:
-        a, c = key_shapes(k, u)
-        areas.append(a)
-        cuts += c
-    for p in half["parts"]:
-        a, c = part_shapes(p, u)
-        areas.append(a)
-        cuts += c
-    outline = outline_of(areas)
-    return outline, cuts, solid(outline, cuts, feet(outline, ball_centre(half, u)))
+        at, x, y = (k["cx"] * u, k["cy"] * u, k["rot"]), k["w"] * u / 2, u / 2
+        cells.append(g.place(box(-x, -y, x, y), *at))
+        room.append(g.place(box(-CLIP, -CLIP, CLIP, CLIP), *at))
+        if k["w"] >= 2:                         # leave the stabilizer housings and their wire alone
+            inner, outer = box(-g.S - 5.2, -9.7, g.S + 5.2, 9.7), box(-g.S - 5.2 - WIDTH, -11.2, g.S + 5.2 + WIDTH, 11.2)
+            room.append(g.place(inner, *at))
+        else:
+            inner, outer = box(-x + w, -y + w, x - w, y - w), box(-x - w, -y - w, x + w, y + w)
+        frames.append(g.place(outer.difference(inner), *at))
+    room += [g.place(box(-10, -10, 10, 10), x, y, t) for _, x, y, t in g.scrollers(half, u)]
+    room += [Point(x, y).buffer(5.3) for kind, x, y, _, _ in holes if kind == "leg"]
+    rim = outline.difference(outline.buffer(-WIDTH)).difference(unary_union(cells).buffer(g.P["margin"] + 0.2))
+    cross = [LineString(c).buffer(w, cap_style=2) for c in CROSS[name]]
+    r = unary_union([*frames, rim, *cross])
+    r = r.buffer(1.2).buffer(-1.2).intersection(outline)        # close narrow gaps, so that all ribs hang together
+    r = r.difference(unary_union(room)).buffer(-THIN).buffer(THIN)
+    return unary_union([p for p in polygons(r) if p.area > 12])
 
 
-def build_adapter(half, u):
-    cx, cy = ball_centre(half, u)
-    s = P["switch_body"] / 2
-    keep_out = unary_union([place(box(-s, -s, s, s), k, u) for k in half["keys"]]).buffer(1.0)
-    pilots = unary_union([Point(q).buffer(P["screw_pilot"] / 2, 24) for q in screw_points((cx, cy))])
-    top = -P["plate"]
-    bottom = -adapter_depth()
-    floor_top = bottom + P["floor"]
-
-    flange = Point(cx, cy).buffer(P["flange_out"], 64).difference(Point(cx, cy).buffer(P["flange_in"], 64))
-    legs = []
-    for a in P["leg_angles"]:
-        leg = box(P["leg_in"], -P["leg_w"] / 2, P["leg_out"], P["leg_w"] / 2)
-        legs.append(affinity.translate(affinity.rotate(leg, a, origin=(0, 0)), cx, cy))
-    legs = unary_union(legs)
-    flange = flange.difference(keep_out.difference(legs.buffer(0.01)))
-
-    base = Point(cx, cy).buffer(P["leg_out"], 64)
-    holes = [affinity.translate(affinity.rotate(Point(bx, by), P["mount_rot"], origin=(0, 0)), cx, cy).buffer(P["screw_pilot"] / 2, 24)
-             for bx, by in P["mid_bosses"]]
-    w, h = P["wire_slot"]
-    slot = affinity.translate(box(-w / 2, -h / 2, w / 2, h / 2), cx, cy)
-    floor = base.difference(unary_union([*holes, slot]))
-
-    parts = [
-        prism(flange.difference(pilots), top - P["flange"], top),
-        prism(legs.difference(pilots), floor_top - 0.1, top - P["flange"] + 0.1),
-        prism(floor, bottom, floor_top),
-    ]
-    return union(parts)
+def printed_plate(outline, opened, rib):
+    """Lies on its top side. The layout's y axis points down, which is the view from below."""
+    t = g.P["thickness"]
+    first = outline.buffer(-LEAD[0], join_style=2).difference(opened.buffer(LEAD[0], join_style=2))
+    return join(slab(first, 0, LEAD[1] + 0.01) + slab(outline.difference(opened), LEAD[1], t) + slab(rib, t - 0.2, t + RIB))
 
 
-def build_coupon(u):
-    keys = [{"cx": 0.5, "cy": 0.5, "w": 1, "rot": 0}, {"cx": 1.5, "cy": 0.5, "w": 1, "rot": 0},
-            {"cx": 1.0, "cy": 1.5, "w": 2, "rot": 0}]
-    areas, cuts = [], []
-    for k in keys:
-        a, c = key_shapes(k, u)
-        areas.append(a)
-        cuts += c
-    outline = outline_of(areas)
-    return outline, cuts, solid(outline, cuts)
+def printed_bottom(outline, holes):
+    """Lies on its outside, seen from above."""
+    flip = lambda s: affinity.scale(s, 1, -1, origin=(0, 0))
+    legs = unary_union([Point(x, y).buffer((d + ROUND) / 2, 24) for kind, x, y, d, _ in holes if kind == "leg"])
+    first = outline.buffer(-LEAD[0], join_style=2).difference(legs.buffer(LEAD[0]))
+    return join(slab(flip(first), 0, LEAD[1] + 0.01) + slab(flip(outline.difference(legs)), LEAD[1], BOTTOM))
+
+
+def coupon(u):
+    """Three switch openings (14.0, 14.1, 14.2: one, two, three notches) and one for a 2u stabilizer."""
+    cut, room = [], []
+    for i, size in enumerate((14.0, 14.1, 14.2)):
+        cut.append(affinity.translate(box(-size / 2, -size / 2, size / 2, size / 2), (i + 0.5) * u, 0.5 * u))
+        room.append(affinity.translate(box(-u / 2, -u / 2, u / 2, u / 2).buffer(-WIDTH / 2, join_style=2), (i + 0.5) * u, 0.5 * u))
+    h = HOLE / 2
+    cut.append(affinity.translate(unary_union([box(-h, -h, h, h), Polygon(g.STAB)]), 1.5 * u, 1.5 * u))
+    room.append(affinity.translate(box(-g.S - 5.2, -9.7, g.S + 5.2, 9.7), 1.5 * u, 1.5 * u + 0.5))
+    body = box(0, 0, 3 * u, 2 * u).buffer(1.5, join_style=2)
+    marks = [box((i + 0.5) * u + (j - i / 2) * 3 - 0.75, -2, (i + 0.5) * u + (j - i / 2) * 3 + 0.75, -0.8)
+             for i in range(3) for j in range(i + 1)]
+    body, opened = body.difference(unary_union(marks)), unary_union(cut)
+    return printed_plate(body, opened, body.difference(unary_union(room + [opened])).buffer(-THIN).buffer(THIN))
+
+
+def dxf(path, outline, cuts, holes):
+    doc = ezdxf.new("R2010", units=ezdxf.units.MM)
+    msp = doc.modelspace()
+    shape = outline
+    for c in cuts:
+        shape = shape.difference(c)
+    shape = shape.simplify(0.004)
+    for r in (shape.exterior, *shape.interiors):
+        msp.add_lwpolyline([(x, -y) for x, y in list(r.coords)[:-1]], close=True)
+    for _, x, y, d, _ in holes:
+        msp.add_circle((x, -y), d / 2)
+    doc.saveas(path)
+
+
+def build(name, half, u, hole=HOLE):
+    """The printed switch plate and bottom of one half, and the 2D shapes they come from."""
+    flat, g.P["hole"] = g.P["hole"], hole
+    try:
+        outline, cuts, holes = g.plate(name, half, u)
+    finally:
+        g.P["hole"] = flat
+    opened = openings(cuts, holes)
+    rib = ribs(name, half, u, outline, opened, holes)
+    return printed_plate(outline, opened, rib), printed_bottom(outline, holes), (outline, opened, rib, holes)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--hole", type=float, help="switch cutout size, e.g. 14.1 if 14.0 prints tight")
-    ap.add_argument("--ball-top", type=float, help="ball top above the plate top, default 18")
+    ap.add_argument("--hole", type=float, default=HOLE, help="switch opening, if the coupon shows that another size fits better")
     args = ap.parse_args()
-    if args.hole:
-        P["hole"] = args.hole
-    if args.ball_top:
-        P["ball_top"] = args.ball_top
-    P["feet_h"] = adapter_depth() - P["skirt_depth"]
-    layout = json.loads(LAYOUT.read_text())
-    u = layout["unit_mm"]
-    jobs = {f"plate-{n}": build_half(h, u) for n, h in layout["halves"].items()}
-    jobs["coupon"] = build_coupon(u)
-    for name, (outline, cuts, mesh) in jobs.items():
-        mesh.export(HERE / f"pinvyn-v0.1-{name}.stl")
-        x0, y0, x1, y1 = outline.bounds
-        print(f"{name}: {x1 - x0:.1f} x {y1 - y0:.1f} mm, {len(cuts)} cutouts, watertight={mesh.is_watertight}")
-    adapter = build_adapter(layout["halves"]["right"], u)
-    adapter.export(HERE / "pinvyn-v0.1-ball-adapter.stl")
-    print(f"ball-adapter: {adapter.extents[2]:.1f} mm tall, feet {P['feet_h']:.1f} mm, watertight={adapter.is_watertight}")
-    return jobs
+    u, halves = g.load()
+    for name, half in halves.items():
+        outline, cuts, holes = g.plate(name, half, u)
+        dxf(HERE / f"pinvyn-v0.1-plate-{name}.dxf", outline, cuts, holes)
+        dxf(HERE / f"pinvyn-v0.1-bottom-{name}.dxf", outline, [], [(k, x, y, 3.4, p) for k, x, y, _, p in holes if k == "leg"])
+        plate, bottom, _ = build(name, half, u, args.hole)
+        for kind, m in (("plate", plate), ("bottom", bottom)):
+            m.export(HERE / f"pinvyn-v0.1-{kind}-{name}.stl")
+            print(f"{kind}-{name}: {m.extents[0]:.1f} x {m.extents[1]:.1f} x {m.extents[2]:.1f} mm, "
+                  f"{m.volume / 1000:.1f} cm3, watertight={m.is_watertight}, bodies={m.body_count}")
+    m = coupon(u)
+    m.export(HERE / "pinvyn-v0.1-coupon.stl")
+    print(f"coupon: {m.extents[0]:.1f} x {m.extents[1]:.1f} x {m.extents[2]:.1f} mm, watertight={m.is_watertight}, bodies={m.body_count}")
 
 
 if __name__ == "__main__":

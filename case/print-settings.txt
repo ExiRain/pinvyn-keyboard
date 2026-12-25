@@ -1,0 +1,60 @@
+PINVYN KEYBOARD CASE, PROTOTYPE: WHAT TO MAKE
+
+parts-overview.png shows all parts. All files are in millimetres and already lie the way they should be printed.
+It is a working prototype: a low price matters more than looks.
+
+
+1) MAIN PARTS: PLA, any dark colour, 0.4 mm nozzle, your fastest settings
+
+   Qty  File                       Size (mm)           Plastic
+   1    0-test-piece-print-first   60 x 41 x 4.6         5 g
+   1    1x-plate-left              168 x 138 x 4.6      33 g
+   1    1x-plate-right             216 x 146 x 4.6      42 g
+   1    1x-legs-left               96 x 9 x 25           7 g
+   1    1x-legs-right              96 x 9 x 30           8 g
+   1    1x-battery-tray            56 x 39 x 8.6         7 g
+                                                 about 100 g
+
+   - Layers of 0.28 mm are fine, with a first layer of 0.2 mm. So are 0.2 mm layers. 2 walls, 15 % infill.
+   - The thin area of the plates must be 1.5 to 1.7 mm thick, because the keyboard switches clip into it.
+   - The bed must take 216 x 146 mm. No supports.
+   - Legs: 5 mm brim. The thin bar between them is a short bridge and may sag a little.
+   - PLA is preferred because it is stiffer than PETG.
+
+
+2) TWO BOTTOMS: plain flat sheets with screw holes, printed or laser-cut, whichever is cheaper
+
+   1    1x-bottom-left             168 x 138 x 1.0      22 g
+   1    1x-bottom-right            216 x 146 x 1.0      30 g
+
+   - To cut them instead: DXF files are in "bottoms-for-laser-cutting". 1 to 2 mm plastic or plywood works.
+
+
+3) SMALL PARTS: resin if you have it, otherwise filament
+
+   1    1x-small-ball-holder       52 x 49 x 19          9 g
+   2    2x-small-wheel-base        14 x 18 x 10
+   2    2x-small-wheel-cover       14 x 18 x 5
+   2    2x-small-wheel-shaft       4 x 12 x 4
+   2    2x-small-wheel             18 x 18 x 6.4
+                                                 about 14 g
+
+   - With filament: 0.2 mm layers or finer, supports on, 3 mm brim.
+   - Ball holder: keep supports out of the three small round pockets inside. A 2.5 mm ball sits in each.
+
+
+PRINT TIME, from PrusaSlicer
+
+   1) and 2) together: 5 to 6 hours on a Prusa MK4, about 10 hours on an older Prusa MK3S with 0.28 mm layers
+   3) in filament:     1 hour on the MK4, 2 hours on the MK3S
+
+
+TEST PIECE FIRST
+
+Its three square openings are 14.0, 14.1 and 14.2 mm wide, marked with one, two and three notches.
+Both plates use 14.1 mm. Measure the middle opening with a caliper: if it is 14.0 to 14.1 mm wide, print the
+plates as they are. If not, correct the plates with the slicer's XY hole compensation.
+
+
+The scroll wheel is by Taro Hayashi (CC BY 4.0), the ball holder is based on pointabella by badjeff
+(CERN-OHL-P v2). Their licences are in the folder "licences".

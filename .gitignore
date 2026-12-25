@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+fp-info-cache
+*.kicad_prl
+*-backups/
+case/pinvyn-v0.1-order-files.zip
