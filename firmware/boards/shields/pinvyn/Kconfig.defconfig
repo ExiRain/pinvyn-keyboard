@@ -1,0 +1,16 @@
+if SHIELD_PINVYN_LEFT
+
+config ZMK_KEYBOARD_NAME
+    default "Pinvyn"
+
+config ZMK_SPLIT_ROLE_CENTRAL
+    default y
+
+endif
+
+if SHIELD_PINVYN_LEFT || SHIELD_PINVYN_RIGHT
+
+config ZMK_SPLIT
+    default y
+
+endif

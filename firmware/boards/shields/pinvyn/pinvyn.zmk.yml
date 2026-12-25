@@ -1,0 +1,8 @@
+file_format: "1"
+id: pinvyn
+name: Pinvyn
+type: shield
+url: https://github.com/ExiRain/pinvyn-keyboard
+requires: [pro_micro]
+features: [keys, encoder, pointer, display]
+siblings: [pinvyn_left, pinvyn_right]
