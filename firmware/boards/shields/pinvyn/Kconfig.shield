@@ -1,0 +1,5 @@
+config SHIELD_PINVYN_LEFT
+    def_bool $(shields_list_contains,pinvyn_left)
+
+config SHIELD_PINVYN_RIGHT
+    def_bool $(shields_list_contains,pinvyn_right)
